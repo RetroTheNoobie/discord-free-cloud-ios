@@ -9,8 +9,13 @@ A=$DIR/FreeCloud.app
 export IPHONEOS_DEPLOYMENT_TARGET=15.0
 (cd ../apk && cargo rustc --release --lib --target $T --crate-type staticlib)
 rm -rf "$DIR"; mkdir -p "$A"
+# With ID=1 the test build carries an app ID, as a sideloaded app does, so it can use the Keychain. Without, it has to do without.
+if [ -n "${ID:-}" ] && [ "$SDK" = iphonesimulator ]; then
+  echo '<?xml version="1.0"?><plist version="1.0"><dict><key>application-identifier</key><string>TEST.dfc.cloud</string><key>keychain-access-groups</key><array><string>TEST.dfc.cloud</string></array></dict></plist>' > out/ent.plist
+  ENT="-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker out/ent.plist"
+fi
 xcrun -sdk $SDK swiftc -O -swift-version 5 -parse-as-library -module-name FreeCloud -target $TRIPLE -import-objc-header dfc.h \
-  $X Core.swift Main.swift "../apk/target/$T/release/libdfc.a" -Xlinker -dead_strip -o "$A/FreeCloud"
+  $X ${ENT:-} Core.swift Main.swift "../apk/target/$T/release/libdfc.a" -Xlinker -dead_strip -o "$A/FreeCloud"
 strip -x "$A/FreeCloud"
 cp Info.plist icon/*.png "$A/"
 if [ "$SDK" = iphonesimulator ]; then

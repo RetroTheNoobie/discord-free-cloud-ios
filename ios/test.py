@@ -21,7 +21,7 @@ try:
     a, b = mk("holiday.mp4", 2 * M + 12345), mk("empty.txt", 0); c = mk("from android.bin", M + 7)
     r = app(S("1-first"), *link("short"), S("2-setup"), "tap:Connect", "wait", "text"); check("short password refused", "8 characters" in r, r)
     r = app(*link(P), "tap:Connect", "wait", "text", S("3-home")); check("connects", "Gäbe's ✨ server | Online" in r, r)
-    r = app("wait", "text", f"pick:{a}|{b}", "wait", "text", S("4-files")); check("link kept in the Keychain, uploads", "Online" in r.split("\n")[0] + r and "2 files, 0 folders" in r, r)
+    r = app("wait", "text", f"pick:{a}|{b}", "wait", "text", S("4-files")); check("link kept after a restart, uploads", "MISSING" not in r and "2 files, 0 folders" in r, r)
     r = desk(*link(P), "tap:Connect", "wait", "tap:Files", "tap:holiday.mp4", "at:80,-160", f"save:{d}/o1", "wait", "tap:Files", "pick:" + c, "wait", "text")
     check("Android code reads the iPhone's file, same bytes", h(d + "/o1") == h(a), r)
     r = app("wait", "tap:Files", S("5-list"), "tap:from android.bin", "text", S("6-item"), f"tap:Download (8.0 MB)", "wait", f"saved:{d}/o2", "text"); check("iPhone downloads Android's file, same bytes", h(d + "/o2") == h(c), r)

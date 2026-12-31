@@ -14,6 +14,7 @@ jobs:
         with: { name: Discord-Free-Cloud-ipa, path: ios/out/Discord-Free-Cloud.ipa }
   simulator:
     runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { id: ["", "1"] } }
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +23,7 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(x['udid'] for r in json.load(sys.stdin)['devices'].items() if 'iOS' in r[0] for x in r[1] if x['name'].startswith('iPhone')))")
           echo "ID=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"
       - run: rustup target add aarch64-apple-ios-sim
-      - run: sh ios/build.sh test
+      - run: ID=${{ matrix.id }} sh ios/build.sh test
       - run: |
           (cd apk && cargo build --release)
           mkdir -p desk && javac -encoding UTF-8 -d desk apk/java/dfc/cloud/Core.java apk/test/dfc/cloud/Desk.java
@@ -31,6 +32,7 @@ jobs:
           xcrun simctl bootstatus "$ID"
           xcrun simctl install "$ID" ios/out/sim/FreeCloud.app
           python3 ios/test.py "$ID" desk apk/target/release/libdfc.dylib
+          xcrun simctl spawn "$ID" log show --last 10m --style compact --predicate 'process == "FreeCloud" && eventMessage CONTAINS "Keychain unavailable"' | tail -2
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots, path: ios/out/shots, if-no-files-found: ignore }
+        with: { name: "shots${{ matrix.id }}", path: ios/out/shots, if-no-files-found: ignore }

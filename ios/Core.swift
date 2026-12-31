@@ -128,22 +128,30 @@ private func gcm(_ d: Data) throws -> Data {
     return try box.prefix(12) + AES.GCM.open(AES.GCM.SealedBox(combined: box), using: key, authenticating: aad) + Data(count: 16)
 }
 
-/// The bot token and key, in the Keychain, never leaving this phone.
+/// The bot token and key, in the Keychain, never leaving this phone. An app signed without an ID has no Keychain;
+/// then they go in a private file that iOS keeps encrypted while the phone is locked, left out of backups.
 enum Link {
     static let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "dfc.cloud", kSecAttrAccount: "link"]
+    static let file = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("link")
     static func keep(_ d: Data) throws {
         forget()
         var a = q; a[kSecValueData] = d; a[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let s = SecItemAdd(a as CFDictionary, nil)
-        if s != errSecSuccess { NSLog("keychain %d", s); throw Failed() }
+        if s != errSecSuccess {
+            NSLog("Keychain unavailable (%d), using a protected file", Int(s))
+            try d.write(to: file, options: [.atomic, .completeFileProtection])
+            var u = file, v = URLResourceValues(); v.isExcludedFromBackup = true
+            try u.setResourceValues(v)
+        }
         UserDefaults.standard.set(true, forKey: "linked")
     }
-    static func forget() { SecItemDelete(q as CFDictionary); UserDefaults.standard.removeObject(forKey: "linked") }
+    static func forget() { SecItemDelete(q as CFDictionary); try? FileManager.default.removeItem(at: file); UserDefaults.standard.removeObject(forKey: "linked") }
     static func read() -> Data {
         // The Keychain outlives a deleted app; a fresh install starts clean.
         if !UserDefaults.standard.bool(forKey: "linked") { forget(); return Data() }
         var a = q, r: CFTypeRef?; a[kSecReturnData] = true
-        return SecItemCopyMatching(a as CFDictionary, &r) == errSecSuccess ? r as? Data ?? Data() : Data()
+        if SecItemCopyMatching(a as CFDictionary, &r) == errSecSuccess, let d = r as? Data { return d }
+        return (try? Data(contentsOf: file)) ?? Data()
     }
 }
 
