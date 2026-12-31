@@ -1,0 +1,16 @@
+[package]
+name = "dfc"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+c = []   # the C bridge that iOS uses, on any system, to check that it compiles
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

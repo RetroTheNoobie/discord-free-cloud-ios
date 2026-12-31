@@ -1,0 +1,25 @@
+name: iOS
+on: { push: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: sh ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Discord-Free-Cloud-ipa, path: ios/out/Discord-Free-Cloud.ipa }
+      - run: sh ios/build.sh test
+      - name: Test in the simulator
+        run: |
+          (cd apk && cargo build --release)
+          mkdir -p desk && javac -encoding UTF-8 -d desk apk/java/dfc/cloud/Core.java apk/test/dfc/cloud/Desk.java
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(x['udid'] for r in json.load(sys.stdin)['devices'].items() if 'iOS' in r[0] for x in r[1] if x['name'].startswith('iPhone')))")
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" ios/out/sim/FreeCloud.app
+          python3 ios/test.py "$ID" desk apk/target/release/libdfc.dylib
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: ios/out/shots, if-no-files-found: ignore }
